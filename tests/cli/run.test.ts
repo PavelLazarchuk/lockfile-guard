@@ -65,7 +65,7 @@ describe('run', () => {
         await run([...offline, '--format', 'json', '--output', 'report.json'], io);
 
         expect(JSON.parse(await readFile(join(dir, 'report.json'), 'utf8')).findings).toHaveLength(
-            4
+            5
         );
         expect(err.join('')).toContain('wrote report.json');
     });

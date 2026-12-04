@@ -21,7 +21,10 @@ describe('enabledRules', () => {
     it('drops the network rules when offline', () => {
         expect(enabledRules(config({ offline: true })).map(rule => rule.id)).toEqual([
             'registry-mismatch',
+            'resolution-mismatch',
+            'version-missing',
             'integrity-missing',
+            'tarball-changed',
             'new-transitive',
         ]);
     });
@@ -94,8 +97,25 @@ describe('runRules', () => {
         expect(findings[0]).toMatchObject({ rule: 'new-transitive', severity: 'critical' });
     });
 
-    it('skips a package the ignore list covers', () => {
-        expect(runRules(input, config({ ignore: ['esbuild', 'obscure-*'] }))).toEqual([]);
+    it('skips a package the ignore list covers, except for the tamper rules', () => {
+        expect(
+            runRules(input, config({ ignore: ['esbuild', 'obscure-*'] })).map(
+                finding => `${finding.rule} ${finding.pkg.name}`
+            )
+        ).toEqual(['integrity-missing obscure-helper']);
+    });
+
+    it('still reports a foreign registry behind an ignored name', () => {
+        const spoofed = [
+            added({ name: '@myorg/anything', resolved: 'https://evil.example.com/x.tgz' }),
+        ];
+
+        expect(
+            runRules(
+                spoofed,
+                config({ ignore: ['@myorg/*'], registries: ['https://registry.npmjs.org'] })
+            ).map(finding => finding.rule)
+        ).toEqual(['registry-mismatch']);
     });
 
     it('carries the head package into every finding', () => {

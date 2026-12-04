@@ -1,5 +1,5 @@
 import type { Report } from '../analyze';
-import type { Severity } from '../model';
+import type { Package, Severity } from '../model';
 import { RULES } from '../rules';
 
 const LEVELS: Record<Severity, string> = {
@@ -37,7 +37,7 @@ export function formatSarif(report: Report, headPath: string, version = '0.0.0')
                     ruleId: finding.rule,
                     level: LEVELS[finding.severity],
                     message: {
-                        text: `${finding.pkg.name}@${finding.pkg.version}: ${finding.evidence}`,
+                        text: `${label(finding.pkg)}: ${finding.evidence}`,
                     },
                     locations: [
                         {
@@ -48,7 +48,7 @@ export function formatSarif(report: Report, headPath: string, version = '0.0.0')
                         },
                     ],
                     partialFingerprints: {
-                        packageVersionRule: `${finding.rule}:${finding.pkg.name}@${finding.pkg.version}`,
+                        packageVersionRule: `${finding.rule}:${finding.pkg.version === '' ? finding.pkg.path : label(finding.pkg)}`,
                     },
                 })),
             },
@@ -56,6 +56,10 @@ export function formatSarif(report: Report, headPath: string, version = '0.0.0')
     };
 
     return `${JSON.stringify(sarif, null, 2)}\n`;
+}
+
+function label(pkg: Package): string {
+    return pkg.version === '' ? pkg.name : `${pkg.name}@${pkg.version}`;
 }
 
 function toUri(path: string): string {

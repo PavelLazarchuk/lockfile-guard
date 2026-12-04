@@ -16,12 +16,18 @@ import newTransitive from './new-transitive';
 import newYoungTransitive from './new-young-transitive';
 import publisherChanged from './publisher-changed';
 import registryMismatch from './registry-mismatch';
+import resolutionMismatch from './resolution-mismatch';
+import tarballChanged from './tarball-changed';
+import versionMissing from './version-missing';
 import versionTooFresh from './version-too-fresh';
 import type { Rule } from './types';
 
 export const RULES: readonly Rule[] = [
     registryMismatch,
+    resolutionMismatch,
+    versionMissing,
     integrityMissing,
+    tarballChanged,
     installScriptAdded,
     publisherChanged,
     maintainersChanged,
@@ -69,9 +75,11 @@ export function runRules(
 
     for (const input of enriched) {
         const pkg = changedPackage(input.change);
-        if (isIgnored(pkg.name, config)) continue;
+        const ignored = isIgnored(pkg.name, config);
 
         for (const rule of rules) {
+            if (ignored && rule.ignorable !== false) continue;
+
             const result = rule.check(input, config);
             if (result === null) continue;
 

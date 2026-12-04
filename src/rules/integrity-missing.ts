@@ -10,6 +10,7 @@ const rule: Rule = {
     id: 'integrity-missing',
     severity: 'high',
     needsNetwork: false,
+    ignorable: false,
     description: 'A dependency is installed from a tarball with no integrity hash.',
     check({ change }) {
         if (change.kind === 'removed') return null;

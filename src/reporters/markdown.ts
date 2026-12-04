@@ -56,8 +56,22 @@ function summaryLine(report: Report): string {
 
 function row(finding: Finding): string {
     const { pkg } = finding;
+    const label = pkg.version === '' ? pkg.name : `${pkg.name}@${pkg.version}`;
 
-    return `| \`${pkg.name}@${pkg.version}\` | ${finding.rule} | ${escapeCell(finding.evidence)} |`;
+    return `| ${code(label)} | ${finding.rule} | ${escapeCell(finding.evidence)} |`;
+}
+
+/**
+ * The name and version come from the lockfile, which the pull request controls. A backtick
+ * cannot be escaped inside a code span, so the label goes into `<code>` with every character
+ * outside the npm name alphabet written as an entity — nothing left to read as markup. A label that
+ * is already inside that alphabet stays a code span: GitHub autolinks `name@1.2.3` as an email
+ * address in text between `<code>` tags, but never inside a code span.
+ */
+function code(text: string): string {
+    if (/^[\w.@/+~-]+$/u.test(text)) return `\`${text}\``;
+
+    return `<code>${text.replace(/[^A-Za-z0-9.@/+-]/gu, char => `&#${char.codePointAt(0)};`)}</code>`;
 }
 
 function changesBlock(report: Report): string {
@@ -80,9 +94,11 @@ function changesBlock(report: Report): string {
  */
 function escapeCell(text: string): string {
     return text
+        .replace(/&/g, '&amp;')
         .replace(/\|/g, '\\|')
         .replace(/`/g, '\\`')
         .replace(/</g, '&lt;')
+        .replace(/@/g, '&#64;')
         .replace(/\r\n?|\n/g, ' ');
 }
 

@@ -11,6 +11,7 @@ const rule: Rule = {
     id: 'registry-mismatch',
     severity: 'critical',
     needsNetwork: false,
+    ignorable: false,
     description: 'A dependency resolves to a registry that is not on the allowlist.',
     check({ change }, config) {
         if (change.kind === 'removed') return null;

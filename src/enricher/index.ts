@@ -37,7 +37,10 @@ export async function createClient(config: Config, cwd = process.cwd()): Promise
 
 /** Only these two kinds describe a package version that is new to the head lockfile. */
 function needsLookup(change: Change): boolean {
-    return change.kind === 'added' || change.kind === 'version-changed';
+    return (
+        (change.kind === 'added' || change.kind === 'version-changed') &&
+        changedPackage(change).version !== ''
+    );
 }
 
 export async function enrich(

@@ -92,7 +92,10 @@ The base lockfile is read with `git show origin/$BASE_REF:<lockfile>`, not throu
 | Rule                     | Severity | Network | What it reports                                                            |
 | ------------------------ | -------- | ------- | -------------------------------------------------------------------------- |
 | `registry-mismatch`      | critical | no      | A resolution points at a registry that is not on the allowlist             |
+| `resolution-mismatch`    | critical | no      | A registry tarball URL names another package or version than the entry     |
+| `version-missing`        | critical | no      | An installed entry has no `version`, so no other rule can check it         |
 | `integrity-missing`      | high     | no      | A registry tarball with no integrity hash                                  |
+| `tarball-changed`        | high     | no      | The same version now has a different integrity hash                        |
 | `install-script-added`   | high     | yes     | `preinstall`/`install`/`postinstall` that the previous version did not run |
 | `publisher-changed`      | high     | yes     | A different npm account published the new version                          |
 | `maintainers-changed`    | medium   | yes     | The maintainer list gained or lost someone                                 |
@@ -168,6 +171,13 @@ Everything is optional. The file is JSON with comments allowed.
 ```
 
 Each rule takes `off` or a severity that replaces its default.
+
+`ignore` matches the `name` recorded in the lockfile, and the pull request controls that field. So
+it silences the metadata rules for a package, never the tamper checks: `registry-mismatch`,
+`resolution-mismatch`, `version-missing`, `integrity-missing` and `tarball-changed` still run on
+ignored names.
+Otherwise a PR could name an entry `@my-org/anything`, point it at its own host and pass. Turn one
+of those rules `off` in `rules` if you really need to.
 
 ## Lockfiles it reads
 

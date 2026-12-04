@@ -55,6 +55,7 @@ describe('analyze', () => {
         expect(report.findings.map(finding => `${finding.rule} ${finding.pkg.name}`)).toEqual([
             'registry-mismatch tiny-helper',
             'integrity-missing unsigned-thing',
+            'tarball-changed vitest',
             'new-transitive obscure-helper',
             'new-transitive unsigned-thing',
         ]);
@@ -116,6 +117,7 @@ describe('analyze', () => {
             'install-script-added',
             'publisher-changed',
             'integrity-missing',
+            'tarball-changed',
             'maintainers-changed',
             'new-obscure-transitive',
             'new-transitive',
@@ -180,5 +182,47 @@ describe('shouldFail', () => {
 
         expect(shouldFail(degraded, config())).toBe(false);
         expect(shouldFail(degraded, config({ failOnNetworkError: true }))).toBe(true);
+    });
+});
+
+describe('analyze against lockfile tampering', () => {
+    const lockWith = (entry: Record<string, unknown>) =>
+        JSON.stringify({
+            lockfileVersion: 3,
+            packages: {
+                '': { dependencies: { lodash: '^4.17.21' } },
+                'node_modules/lodash': entry,
+            },
+        });
+    const original = {
+        version: '4.17.21',
+        resolved: `${NPM}/lodash/-/lodash-4.17.21.tgz`,
+        integrity: 'sha512-GOOD==',
+    };
+    const run = (entry: Record<string, unknown>) =>
+        analyze({
+            base: { source: lockWith(original), filename: 'package-lock.json' },
+            head: { source: lockWith(entry), filename: 'package-lock.json' },
+            config: config({ offline: true }),
+        });
+
+    it('reports a tarball swapped for another package on the same registry', async () => {
+        const report = await run({
+            ...original,
+            resolved: `${NPM}/evil-pkg/-/evil-pkg-6.6.6.tgz`,
+            integrity: 'sha512-EVIL==',
+        });
+
+        expect(report.findings.map(finding => `${finding.severity} ${finding.rule}`)).toEqual([
+            'critical resolution-mismatch',
+            'high tarball-changed',
+        ]);
+    });
+
+    it('reports an entry whose version was deleted', async () => {
+        const report = await run({ resolved: `${NPM}/evil-pkg/-/evil-pkg-6.6.6.tgz` });
+
+        expect(report.findings.map(finding => finding.rule)).toContain('version-missing');
+        expect(shouldFail(report, config())).toBe(true);
     });
 });

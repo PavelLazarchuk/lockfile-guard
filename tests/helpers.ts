@@ -13,11 +13,12 @@ export function config(overrides: Partial<Config> = {}): Config {
 
 export function pkg(overrides: Partial<Package> = {}): Package {
     const name = overrides.name ?? 'left-pad';
+    const version = overrides.version ?? '1.3.0';
 
     return {
         name,
-        version: '1.3.0',
-        resolved: `https://registry.npmjs.org/${name}/-/${name}-1.3.0.tgz`,
+        version,
+        resolved: `https://registry.npmjs.org/${name}/-/${name.slice(name.lastIndexOf('/') + 1)}-${version}.tgz`,
         integrity: 'sha512-abc==',
         dev: false,
         direct: true,

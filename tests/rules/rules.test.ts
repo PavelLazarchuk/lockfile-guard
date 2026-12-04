@@ -8,7 +8,11 @@ import newTransitive from '../../src/rules/new-transitive';
 import newYoungTransitive from '../../src/rules/new-young-transitive';
 import publisherChanged from '../../src/rules/publisher-changed';
 import registryMismatch from '../../src/rules/registry-mismatch';
+import resolutionMismatch from '../../src/rules/resolution-mismatch';
+import tarballChanged from '../../src/rules/tarball-changed';
+import versionMissing from '../../src/rules/version-missing';
 import versionTooFresh from '../../src/rules/version-too-fresh';
+import type { EnrichedChange } from '../../src/model';
 import { added, bumped, config, pkg } from '../helpers';
 
 const NPM = 'https://registry.npmjs.org';
@@ -340,5 +344,160 @@ describe('new-young-transitive', () => {
             newYoungTransitive.check(added({ direct: false }, { firstPublishedAt: 'nope' }), strict)
         ).toBeNull();
         expect(newYoungTransitive.check(added({ direct: false }, {}), strict)).toBeNull();
+    });
+});
+
+describe('resolution-mismatch', () => {
+    it('fires when a version points at another package tarball on the same registry', () => {
+        const result = resolutionMismatch.check(
+            added({
+                name: 'lodash',
+                version: '4.17.21',
+                resolved: `${NPM}/evil-pkg/-/evil-pkg-6.6.6.tgz`,
+            }),
+            allowlist
+        );
+
+        expect(result?.evidence).toBe(
+            `resolves to ${NPM}/evil-pkg/-/evil-pkg-6.6.6.tgz, which is not the tarball of version 4.17.21`
+        );
+    });
+
+    it('fires when the tarball names another version of the same package', () => {
+        expect(
+            resolutionMismatch.check(
+                added({
+                    name: 'lodash',
+                    version: '4.17.21',
+                    resolved: `${NPM}/lodash/-/lodash-4.17.20.tgz`,
+                }),
+                allowlist
+            )
+        ).not.toBeNull();
+    });
+
+    it('accepts the canonical tarball, scoped or encoded', () => {
+        for (const resolved of [
+            `${NPM}/@babel/core/-/core-7.0.0.tgz`,
+            `${NPM}/@babel%2fcore/-/core-7.0.0.tgz`,
+        ]) {
+            expect(
+                resolutionMismatch.check(
+                    added({ name: '@babel/core', version: '7.0.0', resolved }),
+                    allowlist
+                )
+            ).toBeNull();
+        }
+    });
+
+    it('accepts a mirror under a path prefix', () => {
+        const artifactory = 'https://art.example.com/artifactory/api/npm/npm-local';
+
+        expect(
+            resolutionMismatch.check(
+                added({ resolved: `${artifactory}/left-pad/-/left-pad-1.3.0.tgz` }),
+                config({ registries: [NPM, artifactory] })
+            )
+        ).toBeNull();
+    });
+
+    it('leaves a URL that is not shaped like a registry tarball to registry-mismatch', () => {
+        for (const resolved of [
+            `${NPM}/payload.tgz`,
+            'https://example.com/releases/foo-2.0.0.tgz',
+            'https://npm.pkg.github.com/download/@o/p/1.0.0/abc123',
+        ]) {
+            expect(resolutionMismatch.check(added({ resolved }), allowlist)).toBeNull();
+        }
+    });
+
+    it("accepts Verdaccio's full scoped name as the tarball file", () => {
+        expect(
+            resolutionMismatch.check(
+                added({
+                    name: '@acme/core',
+                    version: '1.0.0',
+                    resolved: 'https://npm.acme.example/@acme/core/-/@acme/core-1.0.0.tgz',
+                }),
+                allowlist
+            )
+        ).toBeNull();
+    });
+
+    it('does not let an encoded query or slash fake the expected tail', () => {
+        expect(
+            resolutionMismatch.check(
+                added({
+                    name: 'lodash',
+                    version: '4.17.21',
+                    resolved: `${NPM}/evil/-/evil-1.0.0.tgz%3F/lodash/-/lodash-4.17.21.tgz`,
+                }),
+                allowlist
+            )
+        ).not.toBeNull();
+    });
+
+    it('leaves git, directory and plain remote tarball resolutions alone', () => {
+        for (const resolved of [
+            'git+ssh://git@github.com/user/repo.git#abc',
+            'file:../local',
+            'https://codeload.github.com/user/repo/tar.gz/abc',
+        ]) {
+            expect(resolutionMismatch.check(added({ resolved }), allowlist)).toBeNull();
+        }
+    });
+});
+
+describe('version-missing', () => {
+    it('fires for an installed entry with no version', () => {
+        expect(
+            versionMissing.check(
+                added({ name: 'lodash', version: '', resolved: `${NPM}/evil/-/evil-1.0.0.tgz` }),
+                allowlist
+            )?.evidence
+        ).toBe(`node_modules/lodash has no version but resolves to ${NPM}/evil/-/evil-1.0.0.tgz`);
+    });
+
+    it('stays quiet for a normal entry', () => {
+        expect(versionMissing.check(added(), allowlist)).toBeNull();
+    });
+});
+
+describe('tarball-changed', () => {
+    const changed = (
+        kind: 'resolution-changed' | 'integrity-changed',
+        from: string,
+        to: string
+    ): EnrichedChange => ({
+        change: { kind, from: pkg({ integrity: from }), to: pkg({ integrity: to }) },
+        base: null,
+        head: null,
+    });
+
+    it('fires when the same version has a different hash', () => {
+        expect(
+            tarballChanged.check(
+                changed('integrity-changed', 'sha512-AAA==', 'sha512-BBB=='),
+                allowlist
+            )?.evidence
+        ).toBe('sha512 changed for the same version 1.3.0');
+    });
+
+    it('ignores an upgrade from sha1 to sha512, which says nothing about the content', () => {
+        expect(
+            tarballChanged.check(
+                changed('integrity-changed', 'sha1-AAA', 'sha512-BBB=='),
+                allowlist
+            )
+        ).toBeNull();
+    });
+
+    it('ignores a mirror switch that keeps the hash', () => {
+        expect(
+            tarballChanged.check(
+                changed('resolution-changed', 'sha512-AAA==', 'sha512-AAA=='),
+                allowlist
+            )
+        ).toBeNull();
     });
 });

@@ -38,6 +38,16 @@ exports[`formatJson > renders a stable document 1`] = `
       "evidence": "no integrity hash for https://registry.npmjs.org/unsigned-thing/-/unsigned-thing-1.0.0.tgz"
     },
     {
+      "rule": "tarball-changed",
+      "severity": "high",
+      "package": {
+        "name": "vitest",
+        "version": "2.0.0",
+        "path": "node_modules/vitest"
+      },
+      "evidence": "sha512 changed for the same version 2.0.0"
+    },
+    {
       "rule": "new-transitive",
       "severity": "low",
       "package": {
@@ -68,7 +78,7 @@ exports[`formatMarkdown > renders a full report 1`] = `
 
 ## 🔒 lockfile-guard
 
-**4 findings** across 6 dependency changes — 1 critical, 1 high, 2 low.
+**5 findings** across 6 dependency changes — 1 critical, 2 high, 2 low.
 
 ### 🛑 critical
 
@@ -81,6 +91,7 @@ exports[`formatMarkdown > renders a full report 1`] = `
 | Package | Rule | Evidence |
 | --- | --- | --- |
 | \`unsigned-thing@1.0.0\` | integrity-missing | no integrity hash for https://registry.npmjs.org/unsigned-thing/-/unsigned-thing-1.0.0.tgz |
+| \`vitest@2.0.0\` | tarball-changed | sha512 changed for the same version 2.0.0 |
 
 ### ⚪ low
 
@@ -126,7 +137,7 @@ exports[`formatMarkdown > renders every severity, plus warnings 1`] = `
 
 > [!NOTE]
 > Some registry lookups failed, so network rules may be partial:
-> - left-pad@1.3.0: 503 Service Unavailable
+> - left-pad&#64;1.3.0: 503 Service Unavailable
 
 <sub>2 added · 1 updated · 1 removed · 1 re-resolved · 1 integrity-changed · 5 packages in the head lockfile (npm v3)</sub>
 "
@@ -161,10 +172,58 @@ exports[`formatSarif > renders a Code Scanning document 1`] = `
               }
             },
             {
+              "id": "resolution-mismatch",
+              "name": "resolution-mismatch",
+              "shortDescription": {
+                "text": "A registry tarball URL does not belong to the package and version it is recorded for."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "supply-chain",
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "version-missing",
+              "name": "version-missing",
+              "shortDescription": {
+                "text": "An installed lockfile entry has no version, so nothing else can check it."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "supply-chain",
+                  "security"
+                ]
+              }
+            },
+            {
               "id": "integrity-missing",
               "name": "integrity-missing",
               "shortDescription": {
                 "text": "A dependency is installed from a tarball with no integrity hash."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "properties": {
+                "tags": [
+                  "supply-chain",
+                  "security"
+                ]
+              }
+            },
+            {
+              "id": "tarball-changed",
+              "name": "tarball-changed",
+              "shortDescription": {
+                "text": "The same version now points at a tarball with a different integrity hash."
               },
               "defaultConfiguration": {
                 "level": "error"
@@ -350,6 +409,28 @@ exports[`formatSarif > renders a Code Scanning document 1`] = `
           ],
           "partialFingerprints": {
             "packageVersionRule": "integrity-missing:unsigned-thing@1.0.0"
+          }
+        },
+        {
+          "ruleId": "tarball-changed",
+          "level": "error",
+          "message": {
+            "text": "vitest@2.0.0: sha512 changed for the same version 2.0.0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "package-lock.json"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "packageVersionRule": "tarball-changed:vitest@2.0.0"
           }
         },
         {

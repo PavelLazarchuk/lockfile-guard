@@ -117,3 +117,35 @@ describe('format', () => {
         expect(isFormat('yaml')).toBe(false);
     });
 });
+
+describe('formatMarkdown with a hostile package name', () => {
+    it('cannot close the code span or hide the rest of the report', async () => {
+        const report = await offlineReport();
+        const [first, ...rest] = report.findings;
+        const hostile = withFindings(report, {
+            findings: [{ ...first!, pkg: { ...first!.pkg, name: 'x` <!-- *a* | _b_' } }, ...rest],
+        });
+        const markdown = formatMarkdown(hostile);
+
+        expect(markdown).not.toContain('<!-- *');
+        expect(markdown).toContain(
+            '<code>x&#96;&#32;&#60;&#33;--&#32;&#42;a&#42;&#32;&#124;&#32;&#95;b&#95;@2.0.0</code>'
+        );
+        expect(markdown).toContain('integrity-missing');
+    });
+});
+
+describe('formatMarkdown and mentions', () => {
+    it('never turns a scoped name in the evidence into a team mention', async () => {
+        const report = await offlineReport();
+        const [first, ...rest] = report.findings;
+        const markdown = formatMarkdown(
+            withFindings(report, {
+                findings: [{ ...first!, evidence: 'resolves to @acme/core' }, ...rest],
+            })
+        );
+
+        expect(markdown).toContain('resolves to &#64;acme/core');
+        expect(markdown).not.toContain(' @acme/core');
+    });
+});

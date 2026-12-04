@@ -32,6 +32,18 @@ function isInstalledPackage(path: string, entry: LockEntry): boolean {
     return path.startsWith('node_modules/') && entry.link !== true;
 }
 
+/**
+ * Old npm wrote some links without `link: true`: no version, and a `resolved` that is a path on
+ * disk. Those are skipped as before. An entry with no version that still downloads from somewhere
+ * is kept, with an empty version, so `version-missing` can report it.
+ */
+function isLocalPath(resolved: unknown): boolean {
+    return (
+        resolved === undefined ||
+        (typeof resolved === 'string' && !/^[a-z][a-z0-9+.-]*:/i.test(resolved))
+    );
+}
+
 export function parseNpmLock(source: string, filename = 'package-lock.json'): Lockfile {
     let raw: unknown;
 
@@ -71,15 +83,15 @@ export function parseNpmLock(source: string, filename = 'package-lock.json'): Lo
 
     for (const [path, entry] of entries) {
         if (!isInstalledPackage(path, entry)) continue;
-        if (typeof entry.version !== 'string') continue;
+        if (typeof entry.version !== 'string' && isLocalPath(entry.resolved)) continue;
 
-        const name = entry.name ?? packageNameFromPath(path);
+        const name = typeof entry.name === 'string' ? entry.name : packageNameFromPath(path);
 
         packages.push({
             name,
-            version: entry.version,
-            ...(entry.resolved === undefined ? {} : { resolved: entry.resolved }),
-            ...(entry.integrity === undefined ? {} : { integrity: entry.integrity }),
+            version: typeof entry.version === 'string' ? entry.version : '',
+            ...(typeof entry.resolved === 'string' ? { resolved: entry.resolved } : {}),
+            ...(typeof entry.integrity === 'string' ? { integrity: entry.integrity } : {}),
             dev: entry.dev === true || entry.devOptional === true,
             direct: direct.has(name),
             path,

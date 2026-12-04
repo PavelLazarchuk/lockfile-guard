@@ -73,6 +73,24 @@ describe('parseNpmLock', () => {
         expect(() => parseNpmLock(source)).toThrow(message);
     });
 
+    it('keeps an entry with no version that still downloads, so it can be reported', () => {
+        const lock = parseNpmLock(
+            '{"lockfileVersion":3,"packages":{"node_modules/lodash":{"resolved":"https://registry.npmjs.org/evil/-/evil-1.0.0.tgz"}}}'
+        );
+
+        expect(lock.packages).toMatchObject([
+            { name: 'lodash', version: '', path: 'node_modules/lodash' },
+        ]);
+    });
+
+    it('keeps a versionless entry that installs a file: tarball', () => {
+        const lock = parseNpmLock(
+            '{"lockfileVersion":3,"packages":{"node_modules/baz":{"resolved":"file:../evil.tgz"}}}'
+        );
+
+        expect(lock.packages).toMatchObject([{ name: 'baz', version: '' }]);
+    });
+
     it('ignores entries with no version, which are links in disguise', () => {
         const lock = parseNpmLock(
             '{"lockfileVersion":3,"packages":{"node_modules/x":{"resolved":"../x"}}}'
